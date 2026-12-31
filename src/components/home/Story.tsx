@@ -115,12 +115,16 @@ export function Story() {
     if (!mode || !wrap.current || !stage.current) return;
     const m = mode.mobile;
     const X = (desk: number, mob: number) => (m ? mob : desk);
+    // squarer windows leave less room beside the copy, so the product steps back
+    const tight = m
+      ? 0
+      : Math.min(1, Math.max(0, (1.72 - window.innerWidth / window.innerHeight) / 0.4));
     const base: Required<Shot> = {
       camX: 0,
       camY: X(0.55, 0.5),
-      camZ: X(7.7, 12.6),
+      camZ: X(7.7 + tight * 2.3, 12.6),
       tgtX: 0,
-      tgtY: X(0.06, -0.8),
+      tgtY: X(0.06 - tight * 0.55, -0.8),
       bX: X(0.35, 0),
       bY: 0,
       bRotX: 0.05,
@@ -222,7 +226,7 @@ export function Story() {
 
       /* 1. Hero, 0 to 7 */
       hide(".hero", 2.5);
-      shot(0, 6, { bRotY: 0.1, camZ: X(7.2, 11.8) }, "power1.inOut");
+      shot(0, 6, { bRotY: 0.1, camZ: X(7.2 + tight * 2.3, 11.8) }, "power1.inOut");
 
       /* 2. The dropper lifts, steps aside and lets one drop go, 6 to 24 */
       to({ world: 1 }, 6, 10);

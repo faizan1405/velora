@@ -272,7 +272,7 @@ export function Actives({ quality }: { quality: Quality }) {
   return (
     <group ref={root}>
       <mesh ref={body} material={bodyMat}>
-        <icosahedronGeometry args={[1, quality === "high" ? 40 : 20]} />
+        <icosahedronGeometry args={[1, quality === "high" ? 24 : 14]} />
       </mesh>
       <instancedMesh
         ref={beads}
@@ -280,7 +280,7 @@ export function Actives({ quality }: { quality: Quality }) {
         material={beadMat}
         frustumCulled={false}
       >
-        <sphereGeometry args={[1, 40, 28]} />
+        <sphereGeometry args={[1, 28, 20]} />
       </instancedMesh>
     </group>
   );

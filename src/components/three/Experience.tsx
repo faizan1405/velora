@@ -11,7 +11,7 @@ import { Studio } from "./Studio";
 function Rig() {
   const { gl, scene, camera, invalidate, setDpr } = useThree();
   const target = useMemo(() => new THREE.Vector3(), []);
-  const load = useRef({ n: 0, sum: 0 });
+  const load = useRef({ n: 0, sum: 0, slow: 0, seen: 0 });
 
   useEffect(() => {
     sceneBus.invalidate = invalidate;
@@ -45,15 +45,20 @@ function Rig() {
     }
     if (Math.abs(mouse.x - mouse.sx) > 0.0005 || Math.abs(mouse.y - mouse.sy) > 0.0005)
       state.invalidate();
-    // slower devices get fewer pixels instead of fewer frames
-    if (rawDt < 0.2) {
-      const l = load.current;
+    // Slower devices get fewer pixels instead of fewer frames. Loading and the odd
+    // hiccup don't count: it takes two slow stretches in a row.
+    const l = load.current;
+    if (rawDt < 0.2 && ++l.seen > 150) {
       l.n++;
       l.sum += rawDt;
-      if (l.n >= 45) {
-        const now = state.gl.getPixelRatio();
-        if (l.sum / l.n > 0.024 && now > 0.75) setDpr(Math.max(0.75, now * 0.8));
+      if (l.n >= 60) {
+        l.slow = l.sum / l.n > 0.024 ? l.slow + 1 : 0;
         l.n = l.sum = 0;
+        const now = state.gl.getPixelRatio();
+        if (l.slow >= 2 && now > 0.9) {
+          setDpr(Math.max(0.9, now * 0.85));
+          l.slow = 0;
+        }
       }
     }
   }, -1);
@@ -171,7 +176,7 @@ export default function Experience({
   return (
     <Canvas
       frameloop={!active ? "never" : quality === "high" ? "always" : "demand"}
-      dpr={quality === "low" ? [1, 1.25] : mobile ? [1, 1.6] : [1, 1.75]}
+      dpr={quality === "low" ? [1, 1.25] : [1, 1.5]}
       gl={{
         antialias: true,
         alpha: false,
@@ -180,7 +185,7 @@ export default function Experience({
       }}
       camera={{ fov: 32, position: [0, 0, 9], near: 0.1, far: 80 }}
       onCreated={({ gl }) => {
-        gl.transmissionResolutionScale = mobile ? 0.6 : 0.85;
+        gl.transmissionResolutionScale = mobile ? 0.45 : 0.5;
         requestAnimationFrame(() => requestAnimationFrame(() => setReady(true)));
       }}
       style={{ touchAction: "pan-y", opacity: ready ? 1 : 0, transition: "opacity .8s ease" }}
