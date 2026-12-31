@@ -2,25 +2,28 @@ import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-const vbutton = cva(
-  "relative inline-flex items-center justify-center gap-2 overflow-hidden px-6 py-4 text-[0.7rem] font-medium uppercase tracking-[0.24em] transition-colors duration-300 disabled:opacity-50 before:absolute before:inset-0 before:origin-bottom before:scale-y-0 before:transition-transform before:duration-500 before:ease-[cubic-bezier(.7,0,.2,1)] hover:before:scale-y-100 [&>*]:relative",
+/* One corner stays pointed, like a drop about to fall */
+export const vbutton = cva(
+  "inline-flex min-h-[3.25rem] items-center justify-center gap-2 rounded-[1.7rem_1.7rem_1.7rem_.35rem] px-7 py-2 text-[1.08rem] font-semibold transition-[background-color,color,border-radius] duration-300 hover:rounded-[1.7rem_1.7rem_.35rem_1.7rem] disabled:pointer-events-none disabled:opacity-45",
   {
     variants: {
       variant: {
-        solid: "bg-primary text-primary-foreground before:bg-noir",
-        outline: "border border-current bg-transparent before:bg-current/10",
-        ivory: "bg-ivory text-noir before:bg-champagne",
+        solid: "bg-ink text-white hover:bg-[#5d2450]",
+        glass: "bg-white/45 text-ink backdrop-blur-md hover:bg-white",
+        light: "bg-white text-ink hover:bg-[#ffd9c4]",
+        line: "text-ink shadow-[inset_0_0_0_1.5px_currentColor] hover:bg-ink hover:text-white",
       },
     },
     defaultVariants: { variant: "solid" },
   },
 );
 
-export interface VButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof vbutton> {}
+export interface VButtonProps
+  extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof vbutton> {}
 
-export const VButton = forwardRef<HTMLButtonElement, VButtonProps>(({ className, variant, children, ...props }, ref) => (
-  <button ref={ref} className={cn(vbutton({ variant }), className)} {...props}>
-    <span>{children}</span>
-  </button>
-));
+export const VButton = forwardRef<HTMLButtonElement, VButtonProps>(
+  ({ className, variant, type = "button", ...props }, ref) => (
+    <button ref={ref} type={type} className={cn(vbutton({ variant }), className)} {...props} />
+  ),
+);
 VButton.displayName = "VButton";

@@ -12,6 +12,7 @@ export function SmoothScroll() {
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
     useCart.persist.rehydrate();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const lenis = new Lenis({
       duration: 1.15,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -30,7 +31,8 @@ export function SmoothScroll() {
   }, []);
 
   useEffect(() => {
-    lenisStore.lenis?.scrollTo(0, { immediate: true, force: true });
+    if (lenisStore.lenis) lenisStore.lenis.scrollTo(0, { immediate: true, force: true });
+    else window.scrollTo(0, 0);
     const id = requestAnimationFrame(() => ScrollTrigger.refresh());
     return () => cancelAnimationFrame(id);
   }, [pathname]);

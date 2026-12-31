@@ -2,22 +2,33 @@ import { Link } from "@tanstack/react-router";
 
 export function Footer() {
   return (
-    <footer className="bg-plum px-[5vw] pb-10 pt-24 text-ivory">
+    <footer className="overflow-hidden bg-[linear-gradient(#f0628e,#ffc593)] px-[5vw] pt-20 md:pt-28">
       <div className="flex flex-col justify-between gap-10 md:flex-row md:items-end">
-        <p className="max-w-md font-serif text-3xl leading-tight md:text-4xl">
-          Skincare, <em className="text-champagne">distilled</em> to its essence.
+        <p className="disp max-w-[16ch] text-[clamp(2.2rem,4vw,4rem)]">
+          Fewer formulas, better evenings.
         </p>
-        <nav className="eyebrow flex gap-8 opacity-80">
-          <Link to="/shop">Shop</Link>
-          <Link to="/science">Science</Link>
-          <Link to="/about">About</Link>
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-8 gap-y-2 text-lg font-semibold">
+          <Link to="/shop" className="nav-link">
+            Shop
+          </Link>
+          <Link to="/science" className="nav-link">
+            The actives
+          </Link>
+          <Link to="/about" className="nav-link">
+            About
+          </Link>
         </nav>
       </div>
-      <p className="mt-16 font-serif text-[26vw] leading-[0.75] tracking-[-0.04em] text-ivory/90">VELORA</p>
-      <div className="eyebrow mt-8 flex justify-between opacity-50">
-        <span>© 2026 VELORA</span>
+      <p className="mt-12 flex flex-wrap justify-between gap-2">
+        <span>© 2026 Velora</span>
         <span>Made in India</span>
-      </div>
+      </p>
+      <p
+        aria-hidden
+        className="disp -mb-[0.2em] mt-4 text-center text-[34vw] leading-[0.8] text-white"
+      >
+        Velora
+      </p>
     </footer>
   );
 }

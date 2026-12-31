@@ -11,9 +11,9 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import ysabeau from "../assets/fonts/ysabeau-latin-wght-normal.woff2?url";
 import { Nav } from "@/components/velora/Nav";
 import { CartDrawer } from "@/components/velora/CartDrawer";
-import { Cursor } from "@/components/velora/Cursor";
 import { SmoothScroll } from "@/components/velora/SmoothScroll";
 import { Toaster } from "@/components/ui/sonner";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -83,10 +83,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "VELORA — Skincare, distilled" },
-      { name: "description", content: "VELORA luxury skincare. Home of the Radiance Serum." },
+      { title: "Velora skincare" },
+      { name: "description", content: "Velora skincare, home of the Radiance Serum." },
       { name: "author", content: "VELORA" },
-      { name: "theme-color", content: "#401D32" },
+      { name: "theme-color", content: "#ff8a66" },
     ],
     links: [
       { rel: "icon", type: "image/png", href: "/favicon.png" },
@@ -96,12 +96,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Instrument+Sans:wght@400;500;600&display=swap",
-      },
+      { rel: "preload", as: "font", type: "font/woff2", href: ysabeau, crossOrigin: "anonymous" },
     ],
   }),
   shellComponent: RootShell,
@@ -134,7 +129,6 @@ function RootComponent() {
       <Nav />
       <Outlet />
       <CartDrawer />
-      <Cursor />
       <Toaster position="bottom-left" />
     </QueryClientProvider>
   );

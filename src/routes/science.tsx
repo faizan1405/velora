@@ -1,14 +1,22 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Footer } from "@/components/velora/Footer";
+import { vbutton } from "@/components/velora/VButton";
 import { editorial } from "@/lib/products";
 
 export const Route = createFileRoute("/science")({
   head: () => ({
     meta: [
-      { title: "The science — VELORA" },
-      { name: "description", content: "How VELORA formulates: hyaluronic complex, stabilised vitamin C, niacinamide and peptides at meaningful percentages." },
-      { property: "og:title", content: "The science — VELORA" },
-      { property: "og:description", content: "Meaningful percentages, stabilised actives and formulas tested on real skin." },
+      { title: "The four actives | Velora" },
+      {
+        name: "description",
+        content:
+          "What is in Velora Radiance Serum, how much of it, and what each active does: vitamin C, niacinamide, hyaluronic complex and peptides.",
+      },
+      { property: "og:title", content: "The four actives | Velora" },
+      {
+        property: "og:description",
+        content: "What is in the serum, how much of it, and what each one does.",
+      },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -17,40 +25,82 @@ export const Route = createFileRoute("/science")({
 });
 
 const ACTIVES = [
-  { pct: "2%", name: "Hyaluronic Complex", body: "Three molecular weights hydrate the surface, mid-layers and deeper epidermis for cushioned, plumped-looking skin." },
-  { pct: "10%", name: "Vitamin C", body: "An ethylated, oil-and-water-soluble form that stays stable in the bottle and gentle on the skin." },
-  { pct: "5%", name: "Niacinamide", body: "Visibly refines pores, evens tone and supports a calmer, stronger barrier." },
-  { pct: "+", name: "Peptide Complex", body: "Signal peptides that support the look of firmness and elasticity over time." },
+  {
+    pct: "10%",
+    name: "Vitamin C",
+    bg: "linear-gradient(160deg,#ff6a13,#ffb545)",
+    inci: "3-O-Ethyl Ascorbic Acid",
+    body: "An ethylated form that dissolves in both oil and water. It stays stable in the bottle and gentle on the skin, and brightens dull, uneven tone.",
+  },
+  {
+    pct: "5%",
+    name: "Niacinamide",
+    bg: "linear-gradient(160deg,#8d77ea,#dccfff)",
+    inci: "Niacinamide",
+    body: "Also called vitamin B3. It refines the look of pores, evens tone and supports a calmer, stronger barrier.",
+  },
+  {
+    pct: "2%",
+    name: "Hyaluronic complex",
+    bg: "linear-gradient(160deg,#3aa6de,#c2eefb)",
+    inci: "Sodium Hyaluronate",
+    body: "Three molecular weights that hold water at different depths, for cushioned, plumped-looking skin.",
+  },
+  {
+    pct: "2×",
+    name: "Peptides",
+    bg: "linear-gradient(160deg,#ea4583,#ffbdd0)",
+    inci: "Palmitoyl Tripeptide-1, Palmitoyl Tetrapeptide-7",
+    body: "Two signal peptides that support the look of firmness and elasticity over time.",
+  },
 ];
 
 function Science() {
   return (
-    <main className="pt-32 md:pt-40">
-      <section className="px-[5vw]">
-        <p className="eyebrow text-muted-foreground">Science</p>
-        <h1 className="mt-5 max-w-[14ch] font-serif text-[14vw] leading-[0.85] tracking-[-0.03em] md:text-[8vw]">
-          Meaningful <em className="text-plum">percentages.</em> Nothing decorative.
+    <main>
+      <section className="page relative overflow-hidden px-[5vw] pb-16 md:flex md:min-h-[82svh] md:items-end md:pb-20">
+        <img
+          src={editorial.texture}
+          alt=""
+          width={1024}
+          height={1280}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-[linear-gradient(rgb(58_18_48/.25),rgb(58_18_48/.72))]" />
+        <h1 className="disp relative text-[clamp(3.4rem,9.6vw,10.5rem)] text-white">
+          What's in it,
+          <br />
+          and how much
         </h1>
       </section>
-      <section className="mt-24 grid gap-px border-y border-border bg-border md:grid-cols-2">
-        {ACTIVES.map((a) => (
-          <article key={a.name} className="bg-background p-[5vw] md:p-14">
-            <p className="font-serif text-7xl text-plum md:text-8xl">{a.pct}</p>
-            <h2 className="eyebrow mt-6">{a.name}</h2>
-            <p className="mt-4 max-w-md text-muted-foreground">{a.body}</p>
-          </article>
-        ))}
-      </section>
-      <section className="grid items-center gap-12 px-[5vw] py-32 md:grid-cols-2">
-        <img src={editorial.texture} alt="Macro of serum texture" width={1024} height={1280} loading="lazy" className="aspect-[4/5] w-full object-cover" />
-        <div>
-          <h2 className="font-serif text-5xl leading-tight md:text-6xl">
-            Formulated in small batches, <em className="text-plum">tested on real skin.</em>
-          </h2>
-          <p className="mt-6 max-w-md text-muted-foreground">
-            Every VELORA formula is dermatologically tested, fragrance-free and made without parabens, sulphates or mineral oil.
-          </p>
-        </div>
+      {ACTIVES.map((a) => (
+        <section
+          key={a.name}
+          className="grid items-center gap-x-[5vw] gap-y-4 px-[5vw] py-14 md:min-h-[62svh] md:grid-cols-[1.1fr_1fr]"
+          style={{ background: a.bg }}
+        >
+          <p className="disp text-[clamp(8rem,27vw,27rem)] leading-[0.75] text-white">{a.pct}</p>
+          <div>
+            <h2 className="disp text-[clamp(2.6rem,5vw,5rem)]">{a.name}</h2>
+            <p className="mt-4 max-w-[42ch] text-xl leading-snug">{a.body}</p>
+            <p className="mt-4 text-lg">On the label: {a.inci}</p>
+          </div>
+        </section>
+      ))}
+      <section className="px-[5vw] py-24 md:py-32">
+        <h2 className="disp max-w-[15ch] text-[clamp(2.8rem,6.6vw,7rem)]">
+          All four are in the Radiance Serum
+        </h2>
+        <p className="mt-6 max-w-[52ch] text-xl leading-snug">
+          Every Velora formula is made without added fragrance, parabens, sulphates or mineral oil.
+        </p>
+        <Link
+          to="/product/$slug"
+          params={{ slug: "radiance-serum" }}
+          className={vbutton({ className: "mt-8" })}
+        >
+          See the serum
+        </Link>
       </section>
       <Footer />
     </main>

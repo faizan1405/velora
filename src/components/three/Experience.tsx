@@ -1,93 +1,78 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { AdaptiveDpr, Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
-import { S, mouse, drag, PALETTE, sceneBus } from "@/lib/story";
+import { S, anchors, mouse, drag, sceneBus } from "@/lib/story";
 import { useUI } from "@/lib/ui-store";
 import { SerumBottle, type Quality } from "./SerumBottle";
-import { Ingredients, Particles } from "./SceneParts";
+import { Backdrop } from "./Backdrop";
+import { Actives, Pool } from "./Liquid";
+import { Studio } from "./Studio";
 
 function Rig() {
-  const invalidate = useThree((s) => s.invalidate);
+  const { gl, scene, camera, invalidate, setDpr } = useThree();
   const target = useMemo(() => new THREE.Vector3(), []);
+  const load = useRef({ n: 0, sum: 0 });
 
   useEffect(() => {
     sceneBus.invalidate = invalidate;
+    // build every shader up front so no scene stalls the scroll later
+    gl.compile(scene, camera);
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
       mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouse.y = -((e.clientY / window.innerHeight) * 2 - 1);
       invalidate();
     };
-    const onResize = () => invalidate();
     window.addEventListener("pointermove", onMove, { passive: true });
-    window.addEventListener("resize", onResize);
     return () => {
       sceneBus.invalidate = () => {};
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("resize", onResize);
     };
-  }, [invalidate]);
+  }, [invalidate, gl, scene, camera]);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const k = 1 - Math.exp(-4 * dt);
     mouse.sx += (mouse.x - mouse.sx) * k;
     mouse.sy += (mouse.y - mouse.sy) * k;
-    const cam = state.camera;
-    cam.position.set(S.camX + mouse.sx * 0.16, S.camY + mouse.sy * 0.1, S.camZ);
-    target.set(S.tgtX + mouse.sx * 0.04, S.tgtY + mouse.sy * 0.03, S.tgtZ);
+    const cam = state.camera as THREE.PerspectiveCamera;
+    cam.position.set(S.camX + mouse.sx * 0.22, S.camY + mouse.sy * 0.12, S.camZ);
+    target.set(S.tgtX, S.tgtY, S.tgtZ);
     cam.lookAt(target);
-    const pc = cam as THREE.PerspectiveCamera;
-    if (Math.abs(pc.fov - S.fov) > 0.01) {
-      pc.fov = S.fov;
-      pc.updateProjectionMatrix();
+    if (Math.abs(cam.fov - S.fov) > 0.01) {
+      cam.fov = S.fov;
+      cam.updateProjectionMatrix();
     }
-    state.scene.environmentIntensity = 0.12 + 0.88 * S.intro;
-    if (Math.abs(mouse.x - mouse.sx) > 0.0005 || Math.abs(mouse.y - mouse.sy) > 0.0005) state.invalidate();
-  });
+    if (Math.abs(mouse.x - mouse.sx) > 0.0005 || Math.abs(mouse.y - mouse.sy) > 0.0005)
+      state.invalidate();
+    // slower devices get fewer pixels instead of fewer frames
+    if (rawDt < 0.2) {
+      const l = load.current;
+      l.n++;
+      l.sum += rawDt;
+      if (l.n >= 45) {
+        const now = state.gl.getPixelRatio();
+        if (l.sum / l.n > 0.024 && now > 0.75) setDpr(Math.max(0.75, now * 0.8));
+        l.n = l.sum = 0;
+      }
+    }
+  }, -1);
   return null;
 }
 
-function Lights() {
-  const key = useRef<THREE.SpotLight>(null);
-  const rimA = useRef<THREE.PointLight>(null);
-  const rimB = useRef<THREE.PointLight>(null);
-  const amb = useRef<THREE.AmbientLight>(null);
-  const cSkin = useMemo(() => new THREE.Color(PALETTE.skin), []);
-  const cPlum = useMemo(() => new THREE.Color("#b0577f"), []);
-  const cCool = useMemo(() => new THREE.Color("#dfe9f2"), []);
-  const cWarm = useMemo(() => new THREE.Color("#ffd8b4"), []);
-
-  useFrame(({ clock }) => {
-    const i = S.intro;
-    const t = clock.elapsedTime;
-    if (key.current) {
-      key.current.intensity = 70 * i * S.key;
-      key.current.color.copy(cCool).lerp(cWarm, S.warm);
-      key.current.position.set(3 + mouse.sx * 1.2 + Math.sin(t * 0.3) * 0.15, 5 + mouse.sy * 0.6, 5);
-    }
-    if (rimA.current) rimA.current.intensity = 18 * i * S.rim;
-    if (rimB.current) {
-      rimB.current.intensity = 14 * i * S.rim;
-      rimB.current.color.copy(cSkin).lerp(cPlum, S.rimHue);
-    }
-    if (amb.current) amb.current.intensity = 0.03 + S.ambient * i;
-  });
-
-  return (
-    <>
-      <ambientLight ref={amb} intensity={0.05} />
-      <spotLight ref={key} position={[3, 5, 5]} angle={0.55} penumbra={1} decay={2} intensity={0} />
-      <pointLight ref={rimA} position={[-3, 1.8, -2]} color={PALETTE.champagne} decay={2} intensity={0} />
-      <pointLight ref={rimB} position={[3, -1, -2.5]} decay={2} intensity={0} />
-    </>
-  );
-}
+/* bulb, collar, pipette, glass, serum: [height at rest, travel when open, edge radius] */
+const PARTS: [number, number, number][] = [
+  [1.15, 1.75, 0.19],
+  [0.64, 1.3, 0.3],
+  [-0.35, 0.86, 0.06],
+  [-0.4, -0.35, 0.62],
+  [-0.7, -2.05, 0.56],
+];
 
 function StoryBottle({ quality }: { quality: Quality }) {
   const g = useRef<THREE.Group>(null);
+  const v = useMemo(() => new THREE.Vector3(), []);
   const invalidate = useThree((s) => s.invalidate);
-  const setUI = useUI((s) => s.set);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -103,9 +88,11 @@ function StoryBottle({ quality }: { quality: Quality }) {
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
     };
   }, [invalidate]);
 
@@ -115,19 +102,33 @@ function StoryBottle({ quality }: { quality: Quality }) {
     if (!drag.active) {
       drag.rot += drag.vel;
       drag.vel *= Math.exp(-4 * dt);
-      // settle naturally back toward the hero angle after release
-      if (buy) drag.rot *= Math.exp(-0.9 * dt);
-      if (!buy) drag.rot *= Math.exp(-3 * dt);
-      if (Math.abs(drag.vel) > 1e-4 || (!buy && Math.abs(drag.rot) > 1e-3)) state.invalidate();
+      drag.rot *= Math.exp((buy ? -0.9 : -3) * dt);
+      if (Math.abs(drag.vel) > 1e-4 || Math.abs(drag.rot) > 1e-3) state.invalidate();
     }
     const grp = g.current;
     if (!grp) return;
     const t = state.clock.elapsedTime;
-    const floatY = Math.sin(t * 0.8) * 0.012;
-    const floatR = Math.sin(t * 0.45) * 0.012;
-    grp.position.set(S.bX + mouse.sx * 0.04, S.bY + mouse.sy * 0.03 + floatY, S.bZ);
-    grp.rotation.set(S.bRotX - mouse.sy * 0.05, S.bRotY + drag.rot + mouse.sx * 0.1 + floatR, S.bRotZ);
-    grp.scale.setScalar(S.bScale);
+    const calm = 1 - S.explode;
+    grp.position.set(S.bX, S.bY + Math.sin(t * 0.8) * 0.035 * calm, S.bZ);
+    grp.rotation.set(
+      S.bRotX - mouse.sy * 0.05,
+      S.bRotY + drag.rot + mouse.sx * 0.16,
+      S.bRotZ + Math.sin(t * 0.5) * 0.012 * calm,
+    );
+    grp.scale.setScalar(S.bScale * (0.94 + 0.06 * S.intro));
+    grp.visible = Math.abs(state.camera.position.y - S.bY) < 9;
+    if (S.explode > 0.01) {
+      grp.updateMatrixWorld();
+      PARTS.forEach(([y, d, r], i) => {
+        v.set(0, y + d * S.explode, 0).applyMatrix4(grp.matrixWorld);
+        v.x += r * S.bScale;
+        v.project(state.camera);
+        anchors[i] = {
+          x: (v.x * 0.5 + 0.5) * state.size.width,
+          y: (-v.y * 0.5 + 0.5) * state.size.height,
+        };
+      });
+    }
   });
 
   const onDown = (e: ThreeEvent<PointerEvent>) => {
@@ -136,46 +137,60 @@ function StoryBottle({ quality }: { quality: Quality }) {
     drag.active = true;
     drag.lastX = e.nativeEvent.clientX;
   };
-
   return (
     <group
       ref={g}
       onPointerDown={onDown}
-      onPointerOver={() => useUI.getState().buyActive && setUI({ cursor: "drag" })}
-      onPointerOut={() => setUI({ cursor: "default" })}
+      onPointerOver={() => {
+        if (useUI.getState().buyActive) document.body.style.cursor = "grab";
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = "";
+      }}
     >
-      <SerumBottle quality={quality} getExplode={() => S.explode} getLift={() => S.lift} getDrop={() => S.drop} />
+      <SerumBottle
+        quality={quality}
+        getExplode={() => S.explode}
+        getLift={() => S.lift}
+        getDrop={() => S.drop}
+      />
     </group>
   );
 }
 
-export default function Experience({ quality }: { quality: Quality }) {
-  const setUI = useUI((s) => s.set);
+export default function Experience({
+  quality,
+  mobile,
+  active,
+}: {
+  quality: Quality;
+  mobile: boolean;
+  active: boolean;
+}) {
+  const [ready, setReady] = useState(false);
   return (
     <Canvas
-      frameloop={quality === "high" ? "always" : "demand"}
-      dpr={quality === "high" ? [1, 1.75] : [1, 1.25]}
-      gl={{ antialias: quality === "high", alpha: true, powerPreference: "high-performance" }}
-      camera={{ fov: 32, position: [0, 0, 7], near: 0.1, far: 60 }}
-      onCreated={({ gl }) => {
-        gl.setClearColor(0x000000, 0);
-        requestAnimationFrame(() => requestAnimationFrame(() => setUI({ sceneReady: true })));
+      frameloop={!active ? "never" : quality === "high" ? "always" : "demand"}
+      dpr={quality === "low" ? [1, 1.25] : mobile ? [1, 1.6] : [1, 1.75]}
+      gl={{
+        antialias: true,
+        alpha: false,
+        powerPreference: "high-performance",
+        toneMapping: THREE.NeutralToneMapping,
       }}
-      style={{ touchAction: "pan-y" }}
+      camera={{ fov: 32, position: [0, 0, 9], near: 0.1, far: 80 }}
+      onCreated={({ gl }) => {
+        gl.transmissionResolutionScale = mobile ? 0.6 : 0.85;
+        requestAnimationFrame(() => requestAnimationFrame(() => setReady(true)));
+      }}
+      style={{ touchAction: "pan-y", opacity: ready ? 1 : 0, transition: "opacity .8s ease" }}
     >
-      <AdaptiveDpr />
       <Rig />
-      <Lights />
-      <Environment resolution={256} frames={1}>
-        <Lightformer form="rect" intensity={3} position={[0, 4, 2]} rotation-x={Math.PI / 2} scale={[6, 1.2, 1]} />
-        <Lightformer form="rect" intensity={2.2} color={PALETTE.champagne} position={[-4, 0.5, 1]} rotation-y={Math.PI / 2} scale={[1.2, 7, 1]} />
-        <Lightformer form="rect" intensity={1.8} color={PALETTE.skin} position={[4, 0, 1]} rotation-y={-Math.PI / 2} scale={[1.2, 7, 1]} />
-        <Lightformer form="ring" intensity={1.2} position={[0, 0, -5]} scale={3} />
-        <Lightformer form="rect" intensity={1} position={[0, -3, 3]} rotation-x={-Math.PI / 2} scale={[8, 2, 1]} />
-      </Environment>
+      <Studio />
+      <Backdrop />
+      <Pool quality={quality} />
       <StoryBottle quality={quality} />
-      <Ingredients quality={quality} />
-      <Particles count={quality === "high" ? 1400 : 420} />
+      <Actives quality={quality} />
     </Canvas>
   );
 }

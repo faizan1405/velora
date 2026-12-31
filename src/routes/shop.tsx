@@ -3,15 +3,21 @@ import { createFileRoute } from "@tanstack/react-router";
 import { products } from "@/lib/products";
 import { ProductCard } from "@/components/velora/ProductCard";
 import { Footer } from "@/components/velora/Footer";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/shop")({
   head: () => ({
     meta: [
-      { title: "Shop the collection — VELORA" },
-      { name: "description", content: "Serum, cleanser, moisturiser, essence, night cream and SPF 50 — the complete VELORA skincare ritual." },
-      { property: "og:title", content: "Shop the collection — VELORA" },
-      { property: "og:description", content: "Six formulas built around the VELORA Radiance Serum." },
+      { title: "Shop all six formulas | Velora" },
+      {
+        name: "description",
+        content:
+          "Serum, cleanser, moisturiser, essence, night cream and SPF 50: the complete Velora skincare ritual.",
+      },
+      { property: "og:title", content: "Shop all six formulas | Velora" },
+      {
+        property: "og:description",
+        content: "Six formulas built around the Velora Radiance Serum.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -24,29 +30,21 @@ function Shop() {
   const [cat, setCat] = useState("All");
   const list = cat === "All" ? products : products.filter((p) => p.category === cat);
   return (
-    <main className="pt-32 md:pt-40">
-      <section className="px-[5vw] pb-32">
-        <p className="eyebrow text-muted-foreground">Shop</p>
-        <h1 className="mt-5 font-serif text-[16vw] leading-[0.85] tracking-[-0.03em] md:text-[9vw]">
-          The <em className="text-plum">collection</em>
-        </h1>
-        <div className="mt-12 flex flex-wrap gap-2 border-b border-border pb-6">
-          {cats.map((c) => (
-            <button
-              key={c}
-              onClick={() => setCat(c)}
-              className={cn(
-                "eyebrow border px-4 py-2 transition-colors",
-                cat === c ? "border-foreground bg-foreground text-background" : "border-border hover:border-foreground",
-              )}
-            >
-              {c}
-            </button>
-          ))}
+    <main>
+      <section className="page bg-[linear-gradient(#ffd9c4,#fff_34rem)] px-[5vw] pb-28">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <h1 className="disp text-[clamp(3.2rem,8vw,8.5rem)]">Six formulas</h1>
+          <div className="chips" role="group" aria-label="Filter by step">
+            {cats.map((c) => (
+              <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="mt-14 grid gap-x-8 gap-y-20 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((p, i) => (
-            <ProductCard key={p.slug} p={p} index={i} />
+        <div className="mt-12 grid gap-x-6 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((p) => (
+            <ProductCard key={p.slug} p={p} />
           ))}
         </div>
       </section>
