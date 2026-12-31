@@ -37,65 +37,106 @@ function soften(pts: [number, number][], r = 0.06, steps = 6) {
   return out;
 }
 
+// thick-walled bottle: outside, inside, and the solid base between them
 const GLASS = soften(
   [
     [0, 0],
     [0.62, 0],
-    [0.62, 1.62],
-    [0.24, 1.8],
-    [0.24, 1.98],
-    [0.19, 1.98],
+    [0.62, 1.6],
+    [0.27, 1.79],
+    [0.25, 1.98],
+    [0.2, 1.98],
   ],
   0.15,
-  10,
+  12,
 );
-const LIQUID = soften(
+const INNER = soften(
   [
-    [0, 0.17],
-    [0.555, 0.17],
-    [0.555, 1.24],
-    [0, 1.24],
-  ],
-  0.07,
-  8,
-);
-const COLLAR = soften(
-  [
-    [0, -0.24],
-    [0.3, -0.24],
-    [0.3, 0.2],
-    [0.2, 0.24],
-    [0, 0.24],
-  ],
-  0.03,
-  5,
-);
-const BULB = soften(
-  [
-    [0, -0.3],
-    [0.2, -0.3],
-    [0.185, 0.18],
-    [0.16, 0.42],
-    [0, 0.46],
+    [0, 0.2],
+    [0.545, 0.2],
+    [0.545, 1.55],
+    [0.21, 1.74],
+    [0.2, 1.98],
   ],
   0.12,
   10,
 );
+const BASE = soften(
+  [
+    [0, 0.012],
+    [0.6, 0.012],
+    [0.606, 0.13],
+    [0.535, 0.2],
+    [0.3, 0.17],
+    [0, 0.165],
+  ],
+  0.06,
+  8,
+);
+// the surface climbs a little where it touches the glass
+const LIQUID = soften(
+  [
+    [0, 0.21],
+    [0.537, 0.21],
+    [0.537, 1.27],
+    [0.515, 1.236],
+    [0.4, 1.225],
+    [0, 1.225],
+  ],
+  0.05,
+  8,
+);
+const COLLAR = soften(
+  [
+    [0, -0.25],
+    [0.3, -0.25],
+    [0.3, 0.21],
+    [0.215, 0.245],
+    [0, 0.245],
+  ],
+  0.022,
+  6,
+);
+const BULB = soften(
+  [
+    [0, -0.3],
+    [0.212, -0.3],
+    [0.205, -0.2],
+    [0.176, -0.1],
+    [0.172, 0.24],
+    [0.15, 0.46],
+    [0, 0.5],
+  ],
+  0.11,
+  12,
+);
 const PIPETTE = soften(
   [
-    [0, -0.9],
-    [0.028, -0.9],
-    [0.034, -0.78],
-    [0.062, -0.62],
-    [0.062, 0.8],
+    [0, -0.92],
+    [0.02, -0.92],
+    [0.026, -0.8],
+    [0.058, -0.62],
+    [0.058, 0.8],
     [0, 0.8],
   ],
   0.02,
-  4,
+  5,
 );
 
+/** x, y, z, radius of the few air bubbles caught in the serum */
+const BUBBLES: [number, number, number, number][] = Array.from({ length: 16 }, (_, i) => {
+  const a = i * 2.4;
+  const d = 0.12 + ((i * 37) % 11) * 0.033;
+  return [
+    Math.cos(a) * d,
+    0.34 + ((i * 53) % 17) * 0.052,
+    Math.sin(a) * d,
+    0.007 + ((i * 29) % 7) * 0.0024,
+  ];
+});
+
 /** A shell that is clear face-on and bright at the edges and highlights */
-function shellMaterial(tint: string) {
+function shellMaterial(tint: string, power: number, rim: number) {
   const m = new THREE.MeshPhysicalMaterial({
     color: tint,
     transparent: true,
@@ -111,8 +152,10 @@ function shellMaterial(tint: string) {
     s.fragmentShader = s.fragmentShader.replace(
       "#include <opaque_fragment>",
       `#include <opaque_fragment>
-       float edge = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);
-       gl_FragColor.a = clamp(0.05 + edge * 0.95 + dot(totalSpecular, vec3(0.3)), 0.0, 0.95);`,
+       float edge = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), ${power.toFixed(1)});
+       // real glass darkens just inside its bright rim
+       gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * vec3(0.86, 0.66, 0.62), smoothstep(0.12, 0.5, edge) * (1.0 - smoothstep(0.5, 0.95, edge)));
+       gl_FragColor.a = clamp(0.03 + edge * ${rim.toFixed(2)} + dot(totalSpecular, vec3(0.42)), 0.0, 0.97);`,
     );
   };
   return m;
@@ -134,7 +177,7 @@ export function dropGeometry(detail = 48) {
   return g;
 }
 
-function useLabel() {
+function useLabel(side: "front" | "back") {
   const invalidate = useThree((s) => s.invalidate);
   const tex = useMemo(() => {
     const c = document.createElement("canvas");
@@ -153,16 +196,44 @@ function useLabel() {
         (CanvasRenderingContext2D & { letterSpacing: string }) | null;
       if (!g) return;
       g.clearRect(0, 0, 1024, 1024);
-      g.fillStyle = PLUM;
+      g.fillStyle = g.strokeStyle = PLUM;
       g.textAlign = "center";
-      g.letterSpacing = "-6px";
-      g.font = "700 250px 'Ysabeau', sans-serif";
-      g.fillText("Velora", 512, 430);
-      g.letterSpacing = "0px";
-      g.font = "600 70px 'Ysabeau', sans-serif";
-      g.fillText("Radiance Serum", 512, 545);
-      g.font = "600 50px 'Ysabeau', sans-serif";
-      g.fillText("30 ml", 512, 850);
+      const line = (t: string, y: number, size: number, weight: number, track = 0) => {
+        g.letterSpacing = `${track}px`;
+        g.font = `${weight} ${size}px 'Ysabeau', sans-serif`;
+        g.fillText(t, 512, y);
+      };
+      if (side === "back") {
+        [
+          "Press 3 to 4 drops into clean skin,",
+          "morning and evening.",
+          "",
+          "Store away from direct sunlight.",
+          "For external use only.",
+        ].forEach((t, i) => line(t, 330 + i * 62, 46, 600));
+        line("Made in India", 760, 46, 700);
+      } else {
+        // the drop mark from the logo
+        g.lineWidth = 9;
+        g.lineJoin = "round";
+        g.beginPath();
+        g.moveTo(512, 78);
+        g.bezierCurveTo(545, 140, 572, 165, 572, 205);
+        g.arc(512, 205, 60, 0, Math.PI);
+        g.bezierCurveTo(452, 165, 479, 140, 512, 78);
+        g.closePath();
+        g.stroke();
+        g.beginPath();
+        g.moveTo(480, 202);
+        g.lineTo(512, 240);
+        g.lineTo(544, 202);
+        g.stroke();
+        line("Velora", 470, 240, 700, -6);
+        line("Radiance Serum", 575, 76, 650);
+        line("Vitamin C, niacinamide,", 745, 46, 600);
+        line("hyaluronic complex, peptides", 800, 46, 600);
+        line("30 ml", 905, 54, 700);
+      }
       tex.needsUpdate = true;
       invalidate();
     };
@@ -174,7 +245,7 @@ function useLabel() {
     return () => {
       live = false;
     };
-  }, [tex, invalidate]);
+  }, [tex, invalidate, side]);
   useEffect(() => () => tex.dispose(), [tex]);
   return tex;
 }
@@ -208,7 +279,28 @@ export function SerumBottle({
       bulb: lathe(BULB),
       pipette: lathe(PIPETTE),
       drop: dropGeometry(quality === "high" ? 56 : 32),
-      shell: shellMaterial("#fff4ee"),
+      inner: lathe(INNER),
+      base: lathe(BASE),
+      shell: shellMaterial("#ffffff", 3.2, 0.95),
+      wall: shellMaterial("#ffe9df", 2.6, 0.5),
+      solid: new THREE.MeshPhysicalMaterial({
+        color: "#fff6f0",
+        transmission: quality === "high" ? 1 : 0,
+        transparent: quality !== "high",
+        opacity: quality === "high" ? 1 : 0.35,
+        thickness: 0.7,
+        ior: 1.5,
+        roughness: 0.01,
+        attenuationColor: new THREE.Color("#ffc9a8"),
+        attenuationDistance: 2.4,
+        envMapIntensity: 1.25,
+      }),
+      bubble: new THREE.MeshPhysicalMaterial({
+        color: "#ffd9a6",
+        roughness: 0.05,
+        clearcoat: 1,
+        envMapIntensity: 1.6,
+      }),
       serum:
         quality === "high"
           ? new THREE.MeshPhysicalMaterial({
@@ -217,8 +309,8 @@ export function SerumBottle({
               thickness: 1.25,
               ior: 1.33,
               roughness: 0.02,
-              attenuationColor: new THREE.Color("#ff9440"),
-              attenuationDistance: 2.1,
+              attenuationColor: new THREE.Color("#ff8a2e"),
+              attenuationDistance: 1.75,
               envMapIntensity: 0.9,
             })
           : new THREE.MeshPhysicalMaterial({
@@ -229,25 +321,30 @@ export function SerumBottle({
               clearcoat: 1,
               envMapIntensity: 1.1,
             }),
-      gold: new THREE.MeshStandardMaterial({
-        color: "#e8bd8a",
+      gold: new THREE.MeshPhysicalMaterial({
+        color: "#f8dfb2",
         metalness: 1,
-        roughness: 0.17,
-        envMapIntensity: 1.15,
+        roughness: 0.2,
+        clearcoat: 0.5,
+        clearcoatRoughness: 0.08,
+        envMapIntensity: 1.2,
       }),
       plum: new THREE.MeshPhysicalMaterial({
-        color: "#4a1a3d",
-        roughness: 0.38,
-        clearcoat: 0.8,
-        clearcoatRoughness: 0.22,
-        sheen: 0.6,
-        sheenColor: new THREE.Color("#ff9db8"),
+        color: "#3f1434",
+        roughness: 0.52,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.45,
+        sheen: 0.5,
+        sheenRoughness: 0.5,
+        sheenColor: new THREE.Color("#d9749a"),
+        envMapIntensity: 0.9,
       }),
       tube: new THREE.MeshPhysicalMaterial({ color: "#ffe3d2", roughness: 0.08, clearcoat: 1 }),
     };
   }, [seg, quality]);
   useEffect(() => () => Object.values(res).forEach((r) => r.dispose()), [res]);
-  const labelTex = useLabel();
+  const front = useLabel("front");
+  const rear = useLabel("back");
 
   useFrame(() => {
     const e = getExplode ? getExplode() : 0;
@@ -280,24 +377,39 @@ export function SerumBottle({
     <group position={[0, -1.4, 0]}>
       <group ref={liquid}>
         <mesh geometry={res.liquid} material={res.serum} />
+        {BUBBLES.map(([x, y, z, r]) => (
+          <mesh key={y} position={[x, y, z]} scale={r} material={res.bubble}>
+            <sphereGeometry args={[1, 14, 10]} />
+          </mesh>
+        ))}
       </group>
       <group ref={pipette}>
         <mesh geometry={res.pipette} material={res.tube} />
       </group>
       <group ref={glass}>
+        <mesh geometry={res.base} material={res.solid} />
+        <mesh geometry={res.inner} material={res.wall} renderOrder={4} />
         <mesh geometry={res.glass} material={res.shell} renderOrder={5} />
       </group>
       <group ref={label}>
-        <mesh position={[0, 0.8, 0]} renderOrder={6}>
-          <cylinderGeometry args={[0.626, 0.626, 1.12, seg, 1, true, -0.9, 1.8]} />
-          <meshStandardMaterial map={labelTex} transparent roughness={0.6} depthWrite={false} />
-        </mesh>
+        {([front, rear] as const).map((map, i) => (
+          <mesh key={i} position={[0, 0.82, 0]} rotation-y={i * Math.PI} renderOrder={6}>
+            <cylinderGeometry args={[0.6235, 0.6235, 1.12, seg, 1, true, -0.9, 1.8]} />
+            <meshPhysicalMaterial
+              map={map}
+              transparent
+              roughness={0.35}
+              clearcoat={0.6}
+              depthWrite={false}
+            />
+          </mesh>
+        ))}
       </group>
       <group ref={collar}>
         <mesh geometry={res.collar} material={res.gold} />
-        {[-0.17, 0.12].map((y) => (
+        {[-0.236, 0.196].map((y) => (
           <mesh key={y} position={[0, y, 0]} rotation-x={Math.PI / 2} material={res.gold}>
-            <torusGeometry args={[0.3, 0.011, 12, seg]} />
+            <torusGeometry args={[0.297, 0.009, 12, seg]} />
           </mesh>
         ))}
       </group>

@@ -5,7 +5,7 @@ export function Studio() {
   return (
     <>
       <Environment resolution={256} frames={1}>
-        <color attach="background" args={["#e9b9a8"]} />
+        <color attach="background" args={["#b98a80"]} />
         <Lightformer
           form="rect"
           intensity={5}

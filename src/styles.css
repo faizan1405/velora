@@ -460,6 +460,24 @@ html.lenis body {
   .card-img button:hover {
     background: #ffb545;
   }
+  .order-chip {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    border-radius: 1.4rem 1.4rem 1.4rem 0.3rem;
+    background: rgb(255 255 255 / 0.55);
+    padding-inline: 1.1rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+    transition: background-color 0.2s;
+  }
+  .order-chip:hover {
+    background: #fff;
+  }
+  .order-chip[aria-current] {
+    background: var(--ink);
+    color: #fff;
+  }
   .thumb {
     display: grid;
     width: 3.5rem;

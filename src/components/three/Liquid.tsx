@@ -20,6 +20,7 @@ export function Pool({ quality }: { quality: Quality }) {
       uR: { value: 0 },
       uL: { value: LAND_X },
       uBot: { value: 0 },
+      uGlow: { value: 0 },
     };
     const mat = new THREE.MeshPhysicalMaterial({
       roughness: 0.32,
@@ -33,7 +34,7 @@ export function Pool({ quality }: { quality: Quality }) {
         .replace(
           "#include <common>",
           `#include <common>
-          uniform float uT; uniform float uR; uniform float uL; uniform float uBot; varying float vDist; varying vec4 vClip; varying vec2 vSlope; float wave(vec2 p) {
+          uniform float uT; uniform float uR; uniform float uL; uniform float uBot; varying float vDist; varying vec4 vClip; varying vec2 vSlope; varying vec2 vPos; float wave(vec2 p) {
             float r = length(p - vec2(uL, 0.0));
             float rb = length(p - vec2(uBot, 0.0));
             float calm = sin(p.x * 0.9 + uT * 0.5) * 0.02 + sin(p.y * 1.3 - uT * 0.6 + p.x * 0.4) * 0.022;
@@ -54,17 +55,24 @@ export function Pool({ quality }: { quality: Quality }) {
         )
         .replace(
           "#include <begin_vertex>",
-          "vec3 transformed = vec3(position.xy, h0); vDist = length(position.xy);",
+          "vec3 transformed = vec3(position.xy, h0); vDist = length(position.xy); vPos = position.xy;",
         )
         .replace("#include <project_vertex>", "#include <project_vertex>\nvClip = gl_Position;");
       s.fragmentShader = s.fragmentShader
         .replace(
           "#include <common>",
-          `#include <common>\n${skyGLSL}\nvarying float vDist; varying vec4 vClip; varying vec2 vSlope;`,
+          `#include <common>\n${skyGLSL}\nuniform float uGlow; uniform float uBot; uniform float uT; varying vec2 vPos; varying float vDist; varying vec4 vClip; varying vec2 vSlope;`,
         )
         .replace(
           "#include <colorspace_fragment>",
-          `vec2 suv = vClip.xy / vClip.w * 0.5 + 0.5;
+          `// a soft shadow, and amber light thrown through the serum
+           vec2 gp = vPos - vec2(uBot, 0.0);
+           float sh = exp(-dot(gp, gp) * 2.6) * uGlow;
+           vec2 cp = (gp - vec2(0.75, -0.42)) * vec2(0.85, 1.5);
+           float ca = exp(-dot(cp, cp) * 2.2) * (0.75 + 0.35 * sin(cp.x * 9.0 + sin(cp.y * 7.0 + uT) * 1.4)) * uGlow;
+           gl_FragColor.rgb *= 1.0 - sh * 0.34;
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.62, 0.2), clamp(ca * 0.55, 0.0, 0.7));
+           vec2 suv = vClip.xy / vClip.w * 0.5 + 0.5;
            gl_FragColor.rgb = mix(gl_FragColor.rgb, skyColor(suv + vSlope * 0.05), smoothstep(1.6, 9.5, vDist));
            #include <colorspace_fragment>`,
         );
@@ -94,6 +102,7 @@ export function Pool({ quality }: { quality: Quality }) {
     uniforms.uT.value = clock.elapsedTime;
     uniforms.uR.value = S.ripple;
     uniforms.uBot.value = S.bX;
+    uniforms.uGlow.value = Math.max(0, 1 - Math.abs(S.bY - S.bScale * 1.4 - S.poolY - 0.3) / 1.4);
     worldColor(liquids, mat.color);
   });
   return <mesh ref={mesh} geometry={geo} material={mat} rotation-x={-Math.PI / 2} />;

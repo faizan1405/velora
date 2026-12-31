@@ -3,6 +3,7 @@ import { createFileRoute, notFound, Link, ClientOnly } from "@tanstack/react-rou
 import { Box, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { getProduct, products, formatINR } from "@/lib/products";
+import { ORDER, details } from "@/lib/product-details";
 import { useCart } from "@/lib/cart-store";
 import { VButton } from "@/components/velora/VButton";
 import { ProductCard } from "@/components/velora/ProductCard";
@@ -48,31 +49,19 @@ export const Route = createFileRoute("/product/$slug")({
   component: ProductPage,
 });
 
-/** Each product keeps the colour of its own photograph */
-const TONES: Record<string, string> = {
-  "radiance-serum": "#ffd9c4",
-  "hydrating-cleanser": "#f3dcb9",
-  "barrier-moisturizer": "#ffd3cf",
-  "vitamin-c-essence": "#ffc56b",
-  "overnight-repair-cream": "#d9b8dc",
-  "spf-50-sunscreen": "#ffe08f",
-};
-
 function ProductPage() {
   const { product: p } = Route.useLoaderData();
   const add = useCart((s) => s.add);
   const [qty, setQty] = useState(1);
   const [active, setActive] = useState<number>(p.has3d ? -1 : 0);
-  const others = products.filter((x) => x.slug !== p.slug);
-  const bundle = [p, ...others.slice(0, 2)];
+  const d = details[p.slug]!;
+  const bundle = [p, ...d.pairs.map((x) => getProduct(x)!)];
+  const others = products.filter((x) => !bundle.some((b) => b.slug === x.slug));
   const bundleTotal = bundle.reduce((a, x) => a + x.price, 0);
 
   return (
     <main key={p.slug}>
-      <section
-        className="grid md:grid-cols-[1.15fr_1fr]"
-        style={{ background: TONES[p.slug] ?? "#ffd9c4" }}
-      >
+      <section className="grid md:grid-cols-[1.15fr_1fr]" style={{ background: d.tone }}>
         <div className="relative h-[78svh] overflow-hidden md:sticky md:top-0 md:h-[100svh]">
           {active === -1 ? (
             <ClientOnly
@@ -167,7 +156,6 @@ function ProductPage() {
                 t: "What it does",
                 c: p.description,
               },
-              { v: "how", t: "How to use it", c: p.howTo },
               { v: "ingredients", t: "Ingredients", c: p.ingredients },
               {
                 v: "shipping",
@@ -190,6 +178,77 @@ function ProductPage() {
               </AccordionItem>
             ))}
           </Accordion>
+        </div>
+      </section>
+
+      <section
+        className="px-[5vw] py-20 text-white md:py-28"
+        style={{ background: `linear-gradient(150deg, ${d.deep[0]}, ${d.deep[1]})` }}
+      >
+        <h2
+          className={`disp max-w-[14ch] text-[clamp(2.9rem,7vw,7.6rem)] ${d.dark ? "text-white" : "text-ink"}`}
+        >
+          {d.headline}
+        </h2>
+        <ul className="mt-12 grid gap-3 md:mt-16 md:auto-cols-fr md:grid-flow-col">
+          {d.keys.map((k) => (
+            <li
+              key={k.name}
+              className="flex flex-col justify-between gap-10 rounded-[2rem_2rem_2rem_.6rem] bg-white p-6 text-ink md:min-h-[17rem] md:p-7"
+            >
+              <h3 className="disp text-[clamp(1.9rem,2.5vw,2.6rem)]">{k.name}</h3>
+              <p className="text-lg leading-snug">{k.line}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="grid md:min-h-[92svh] md:grid-cols-2">
+        <div className="relative h-[62svh] overflow-hidden md:h-auto">
+          <img
+            src={p.gallery[1]}
+            alt=""
+            loading="lazy"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        </div>
+        <div
+          className="flex flex-col justify-center px-[5vw] py-16 md:px-[4.5vw]"
+          style={{ background: d.tone }}
+        >
+          <h2 className="disp text-[clamp(2.6rem,5vw,5rem)]">How to use it</h2>
+          <ol className="mt-8 space-y-5">
+            {d.steps.map((t, i) => (
+              <li key={t} className="grid grid-cols-[2.6rem_1fr] items-baseline gap-2">
+                <span className="disp text-4xl">{i + 1}</span>
+                <span className="max-w-[34ch] text-xl leading-snug">{t}</span>
+              </li>
+            ))}
+          </ol>
+          {d.note && (
+            <p className="mt-8 max-w-[46ch] rounded-[1.4rem_1.4rem_1.4rem_.4rem] bg-white/70 p-5 text-lg leading-snug">
+              {d.note}
+            </p>
+          )}
+          <nav aria-label="Where it goes in your ritual" className="mt-10">
+            <p className="text-lg font-semibold">Where it goes in your ritual</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {ORDER.map((slug) => {
+                const o = getProduct(slug)!;
+                return (
+                  <Link
+                    key={slug}
+                    to="/product/$slug"
+                    params={{ slug }}
+                    aria-current={slug === p.slug ? "page" : undefined}
+                    className="order-chip"
+                  >
+                    {o.category}
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
         </div>
       </section>
 
@@ -228,7 +287,7 @@ function ProductPage() {
       <section className="px-[5vw] py-20 md:py-28">
         <h2 className="disp text-[clamp(2.6rem,5vw,5rem)]">The rest of the ritual</h2>
         <div className="mt-10 grid gap-x-6 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
-          {others.slice(2, 5).map((o) => (
+          {others.slice(0, 3).map((o) => (
             <ProductCard key={o.slug} p={o} />
           ))}
         </div>
